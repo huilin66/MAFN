@@ -38,8 +38,8 @@ DEFAULT_COLUMNS = [
     ("SegFormer", "pred_color/segformer_BW.png", "mask"),
     ("HighDAN", "pred_color/highdan_BW.png", "mask"),
     ("UPerNet", "pred_color/cxup_1b_BW.png", "mask"),
-    ("MRSN", "pred_color/cxup_4b2h_BW.png", "mask"),
-    ("MRSFN", "pred_color/cxup_4b_BW_PMRG_v2_lossV2.png", "mask"),
+    ("CMX", "pred_color/cmx_4b_BW.png", "mask"),
+    ("MAFN", "pred_color/cxup_4b_BW_PMRG_v2_lossV2.png", "mask"),
 ]
 
 BRIGHT_COLORS = [

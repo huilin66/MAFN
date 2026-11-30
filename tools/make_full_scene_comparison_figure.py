@@ -68,12 +68,12 @@ DISPLAY_NAMES = {
     "ocrnet": "OCRNet",
     "segformer": "SegFormer",
     "highdan": "HighDAN",
-    "mrsn": "MRSN",
+    "cmx": "CMX",
     "cxup_1b": "1-branch",
     "cxup_2b": "2-branch",
     "cxup_3b": "3-branch",
     "cxup_4b": "4-branch",
-    "final": "MRSFN",
+    "final": "MAFN",
     "gt": "GT",
 }
 
@@ -173,8 +173,8 @@ def parse_args():
         help="Final model name. Default: cxup_4b_<dataset>_PMRG_v2_lossV2.",
     )
     parser.add_argument(
-        "--mrsn-model",
-        help="MRSN model name. Default: MRSN_<dataset>.",
+        "--cmx-model",
+        help="CMX model name. Default: cmx_4b_<dataset>.",
     )
     return parser.parse_args()
 
@@ -218,17 +218,17 @@ def canonical_scene(scene: str) -> str:
     return scene.lower()
 
 
-def model_names(dataset: str, final_model: str | None, mrsn_model: str | None):
+def model_names(dataset: str, final_model: str | None, cmx_model: str | None):
     suffix = dataset
     final = final_model or f"cxup_4b_{suffix}_PMRG_v2_lossV2"
-    mrsn = mrsn_model or f"MRSN_{suffix}"
+    cmx = cmx_model or f"cmx_4b_{suffix}"
     return {
         "unet": f"unet_{suffix}",
         "deeplabv3p": f"deeplabv3p_{suffix}",
         "ocrnet": f"ocrnet_{suffix}",
         "segformer": f"segformer_{suffix}",
         "highdan": f"highdan_{suffix}",
-        "mrsn": mrsn,
+        "cmx": cmx,
         "cxup_1b": f"cxup_1b_{suffix}",
         "cxup_2b": f"cxup_2b_{suffix}",
         "cxup_3b": f"cxup_3b_{suffix}",
@@ -240,21 +240,21 @@ def model_names(dataset: str, final_model: str | None, mrsn_model: str | None):
 def layout_slots(layout: str):
     if layout == "2x6":
         return [
-            ["unet", "deeplabv3p", "ocrnet", "segformer", "highdan", "mrsn"],
+            ["unet", "deeplabv3p", "ocrnet", "segformer", "highdan", "cmx"],
             ["cxup_1b", "cxup_2b", "cxup_3b", "cxup_4b", "final", "gt"],
         ]
     if layout == "3x4":
         return [
             ["unet", "deeplabv3p", "ocrnet", "segformer"],
             ["cxup_1b", "cxup_2b", "cxup_3b", "cxup_4b"],
-            ["highdan", "mrsn", "final", "gt"],
+            ["highdan", "cmx", "final", "gt"],
         ]
     if layout == "4x3":
         return [
             ["unet", "deeplabv3p", "ocrnet"],
             ["segformer", "cxup_1b", "cxup_2b"],
             ["cxup_3b", "cxup_4b", "highdan"],
-            ["mrsn", "final", "gt"],
+            ["cmx", "final", "gt"],
         ]
     raise ValueError(f"Unsupported resolved layout: {layout}")
 
@@ -556,7 +556,7 @@ def build_figure(args):
         raise ValueError(f"Invalid GT image height: {gt_path}")
     resolved_layout = resolve_layout(args.layout, gt_w / gt_h, args)
 
-    names = model_names(args.dataset, args.final_model, args.mrsn_model)
+    names = model_names(args.dataset, args.final_model, args.cmx_model)
     slots = layout_slots(resolved_layout)
     rows = len(slots)
     cols = len(slots[0])

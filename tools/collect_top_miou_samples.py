@@ -36,7 +36,7 @@ DEFAULT_COLLECT_MODELS = [
     "ocrnet_BW",
     "segformer_BW",
     "highdan_BW",
-    "cxup_4b2h_BW",
+    "cmx_4b_BW",
     "cxup_4b_BW_PMRG_v2_lossV2",
 ]
 

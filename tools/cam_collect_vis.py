@@ -44,7 +44,7 @@ DEFAULT_MODELS = [
     "segformer_BW",
     "highdan_BW",
     "cxup_1b_BW",
-    "cxup_4b2h_BW",
+    "cmx_4b_BW",
     "cxup_4b_BW_PMRG_v2_lossV2",
 ]
 
@@ -234,6 +234,8 @@ def auto_find_cam_layer(model):
         "decode_head1b.bottleneck",
         "decode_head4b.ppm.bottleneck",
         "decode_head.ppm.bottleneck",
+        # CMX: use the fused decoder feature before the class prediction conv.
+        "linear_fuse.0",
         # UNet: use the final decoder feature before the class prediction conv.
         "decode.up_sample_list.3.double_conv.1",
         "decode.up_sample_list.3.double_conv.0",

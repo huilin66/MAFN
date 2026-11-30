@@ -40,8 +40,8 @@ DEFAULT_MODEL_COLUMNS = [
     ("SegFormer", "segformer_BW"),
     ("HighDAN", "highdan_BW"),
     ("UPerNet", "cxup_1b_BW"),
-    ("MRSN", "cxup_4b2h_BW"),
-    ("MRSFN", "cxup_4b_BW_PMRG_v2_lossV2"),
+    ("CMX", "cmx_4b_BW"),
+    ("MAFN", "cxup_4b_BW_PMRG_v2_lossV2"),
 ]
 
 BRIGHT_COLORS = [
