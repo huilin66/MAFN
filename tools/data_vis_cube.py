@@ -1,186 +1,174 @@
-"""
-高光谱数据立方体可视化并自动截图
-支持 .mat 和 .tif/.tiff 格式
-"""
-import os
-import sys
+"""高光谱立方体可视化：正视 RGB 面和两个真实光谱切面。"""
+
 import argparse
+from pathlib import Path
+
 import numpy as np
-import rasterio
-from spectral import *
-import skimage
 
-def load_mat(mat_path, key='cube'):
-    """加载MAT文件中的高光谱数据"""
+
+DEFAULT_RGB_BANDS = (29, 19, 9)
+
+
+def load_mat(mat_path, key="cube"):
+    """读取指定的 MAT 变量，或使用文件中的第一个三维数组。"""
+    from scipy.io import loadmat
+
     try:
-        import scipy.io as sio
-        data = sio.loadmat(mat_path)
-        if key in data:
-            return data[key]
-        # 如果没有指定key，尝试找第一个3D数组
-        for k, v in data.items():
-            if not k.startswith('__') and isinstance(v, np.ndarray) and v.ndim == 3:
-                print(f"使用键: {k}")
-                return v
-        raise KeyError(f"未找到键 '{key}' 或任何3D数组")
-    except Exception as e:
-        print(f"使用 mat73 加载...")
-        try:
-            import mat73
-            data = mat73.loadmat(mat_path)
-            if key in data:
-                return data[key]
-            for k, v in data.items():
-                if not k.startswith('__') and isinstance(v, np.ndarray) and v.ndim == 3:
-                    print(f"使用键: {k}")
-                    return v
-        except:
-            raise ValueError(f"无法加载MAT文件: {e}")
+        variables = loadmat(mat_path)
+    except NotImplementedError:
+        import mat73
+
+        variables = mat73.loadmat(str(mat_path))
+
+    if key in variables:
+        return variables[key]
+    for name, value in variables.items():
+        if not name.startswith("__") and isinstance(value, np.ndarray) and value.ndim == 3:
+            return value
+    raise ValueError(f"MAT 文件中没有变量 {key!r} 或可用的三维数组")
 
 
-def load_tiff(tiff_path, downsample=4):
-    """加载TIFF文件并转换为 (H, W, Bands) 格式"""
-    with rasterio.open(tiff_path) as src:
-        if downsample <= 1:
-            data = src.read()
+def _as_hwc(data, layout, axes=""):
+    data = np.asarray(data)
+    if data.ndim != 3:
+        raise ValueError(f"需要三维高光谱数据，实际形状为 {data.shape}")
+    if layout == "auto":
+        if axes.endswith(("YX",)) and axes[0] in "CS":
+            layout = "chw"
+        elif axes.startswith("YX") and axes[-1] in "CS":
+            layout = "hwc"
+        elif data.shape[0] == data.shape[1] != data.shape[2]:
+            # C2Seg 的 HWC TIFF 可被 tifffile 标记为 QYX。
+            layout = "hwc"
+        elif data.shape[1] == data.shape[2] != data.shape[0]:
+            layout = "chw"
+        elif data.shape[0] < min(data.shape[1:]):
+            layout = "chw"
         else:
-            out_shape = (
-                src.count,
-                int(src.height / downsample),
-                int(src.width / downsample)
-            )
-            from rasterio.enums import Resampling
-            data = src.read(out_shape=out_shape, resampling=Resampling.average)
-    
-    # 转换为 (H, W, Bands)
-    data = np.transpose(data, (1, 2, 0)).astype(np.float32)
-    return data
+            layout = "hwc"
+    return np.moveaxis(data, 0, -1) if layout == "chw" else data
 
 
-def auto_cube_screenshot(img_path, bands=None, save_path='hsi_cube.png', delay=5000):
-    """
-    显示高光谱立方体并自动截图
-    
-    Parameters:
-    -----------
-    data : numpy.ndarray
-        高光谱数据 (H, W, Bands)
-    bands : list
-        要显示的RGB波段，默认 [29, 19, 9]
-    save_path : str
-        截图保存路径
-    delay : int
-        截图延迟（毫秒），默认5000
-    """
-    import wx
-    
-    if bands is None:
-        bands = [29, 19, 9]
-    print(img_path)
-    data = skimage.io.imread(img_path)
-    # 检查波段有效性
-    max_band = data.shape[2]
-    valid_bands = [b for b in bands if 1 <= b <= max_band]
-    if len(valid_bands) < 3:
-        print(f"波段 {bands} 超出范围 [1, {max_band}]")
-        valid_bands = list(range(1, min(4, max_band+1)))
-        print(f"使用波段: {valid_bands}")
-    
-    print(f"数据形状: {data.shape}")
-    print(f"显示波段: {valid_bands}")
-    
-    # 设置OpenGL
-    settings.WX_GL_DEPTH_SIZE = 16
-    
-    # 创建应用
-    app = wx.App()
-    
-    # 显示立方体
-    window = view_cube(data, bands=valid_bands)
-    
-    # 确保目录存在
-    os.makedirs(os.path.dirname(save_path) if os.path.dirname(save_path) else '.', exist_ok=True)
-    
-    def save_and_exit():
-        """截图并退出"""
-        try:
-            print(f"截图保存至: {save_path}")
-            window.save_screenshot(save_path)
-            print(f"✅ 截图成功!")
-        except Exception as e:
-            print(f"❌ 截图失败: {e}")
-        finally:
-            window.Close()
-            app.Exit()
-    
-    # 设置定时截图
-    print(f"将在 {delay/1000:.1f} 秒后自动截图...")
-    wx.CallLater(delay, save_and_exit)
-    
-    # 运行
-    app.MainLoop()
-    
-    # 验证
-    if os.path.exists(save_path):
-        print(f"文件已保存: {save_path} ({os.path.getsize(save_path)} bytes)")
-    else:
-        print("⚠ 文件未生成")
+def load_tiff(tiff_path, downsample=4, layout="auto"):
+    """读取 TIFF 并返回 HWC 数组，仅对空间轴降采样。"""
+    import tifffile
+
+    if downsample < 1:
+        raise ValueError("空间降采样因子必须大于或等于 1")
+    with tifffile.TiffFile(tiff_path) as tif:
+        series = tif.series[0]
+        data = _as_hwc(series.asarray(), layout, series.axes)
+    return data[::downsample, ::downsample, :]
 
 
+def load_cube(img_path, *, mat_key="cube", layout="auto"):
+    """读取 .mat、.tif 或 .tiff 文件。"""
+    path = Path(img_path)
+    suffix = path.suffix.lower()
+    if suffix in {".tif", ".tiff"}:
+        return load_tiff(path, downsample=1, layout=layout)
+    if suffix == ".mat":
+        return _as_hwc(load_mat(path, mat_key), layout)
+    raise ValueError(f"不支持的文件格式：{suffix}")
 
-    
+
+def _display_limits(values):
+    finite = values[np.isfinite(values)]
+    if finite.size == 0:
+        raise ValueError("用于可视化的波段或切面没有有效数值")
+    low, high = np.percentile(finite, (2, 98))
+    return float(low), float(high if high > low else low + 1)
+
+
+def _normalized(values, limits):
+    low, high = limits
+    return np.nan_to_num(np.clip((values.astype(np.float64) - low) / (high - low), 0, 1))
+
+
+def render_cube(data, save_path, *, bands=DEFAULT_RGB_BANDS, dpi=240, max_spatial_size=256):
+    """渲染 HWC 数据。RGB 波段从 1 开始，光谱切面共享同一强度色标。"""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.colors import Normalize
+    from matplotlib.figure import Figure
+    from matplotlib import colormaps
+    from matplotlib.transforms import Affine2D
+
+    height, width, count = data.shape
+    bands = tuple(bands)
+    if len(bands) != 3 or any(b < 1 or b > count for b in bands):
+        raise ValueError(f"请提供三个介于 1 和 {count} 之间的 RGB 波段编号")
+    if min(height, width) < 1 or max_spatial_size < 1 or dpi < 1:
+        raise ValueError("空间尺寸、绘制上限和 DPI 必须为正数")
+
+    y_idx = np.linspace(0, height - 1, min(height, max_spatial_size), dtype=int)
+    x_idx = np.linspace(0, width - 1, min(width, max_spatial_size), dtype=int)
+    rgb_channels = [data[np.ix_(y_idx, x_idx, [band - 1])][..., 0] for band in bands]
+    rgb_front = np.stack([_normalized(a, _display_limits(a)) for a in rgb_channels], axis=-1)
+    top_spectra = data[0, x_idx, :].T
+    right_spectra = data[y_idx, -1, :]
+    side_values = np.concatenate((top_spectra.ravel(), right_spectra.ravel()))
+    side_norm = Normalize(*_display_limits(side_values), clip=True)
+    side_cmap = colormaps["turbo"]
+
+    fig = Figure(figsize=(3.2, 3.2), facecolor="white")
+    FigureCanvasAgg(fig)
+    ax = fig.add_axes([.05, .05, .90, .90])
+    ax.set_axis_off()
+    face_width = width / max(height, width)
+    face_height = height / max(height, width)
+    depth_x, depth_y = .25, .22
+    # 正面保持原始宽高比。两个切面均从近端的第一个波段向远端展开。
+    top_projection = Affine2D.from_values(face_width, 0, depth_x, depth_y, 0, face_height)
+    right_projection = Affine2D.from_values(depth_x, depth_y, 0, face_height, face_width, 0)
+    options = dict(extent=(0, 1, 0, 1), interpolation="nearest")
+    ax.imshow(side_cmap(side_norm(top_spectra)), origin="lower",
+              transform=top_projection + ax.transData, **options)
+    ax.imshow(side_cmap(side_norm(right_spectra)), origin="upper",
+              transform=right_projection + ax.transData, **options)
+    ax.imshow(rgb_front, origin="upper", interpolation="nearest",
+              extent=(0, face_width, 0, face_height))
+    ax.set(xlim=(0, face_width + depth_x), ylim=(0, face_height + depth_y), aspect="equal")
+
+    output = Path(save_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output, dpi=dpi)
+    return output
+
+
+def auto_cube_screenshot(img_path, bands=None, save_path="hsi_cube.png", delay=5000):
+    """兼容原截图入口。静态渲染无需等待，保留 delay 参数以兼容已有调用。"""
+    return render_cube(
+        load_cube(img_path), save_path, bands=DEFAULT_RGB_BANDS if bands is None else bands
+    )
+
+
 def view_cube_only(img_path, bands=None, downsample=4):
-    """
-    只显示高光谱立方体，不自动截图
-    
-    Parameters:
-    -----------
-    img_path : str
-        输入文件路径
-    bands : list
-        要显示的RGB波段，默认 [29, 19, 9]
-    downsample : int
-        TIFF降采样因子
-    """
+    """用 Spectral Python 打开交互式立方体预览。"""
     import wx
-    
-    if bands is None:
-        bands = [110, 64, 44]
-    
-    # 加载数据
-    data = skimage.io.imread(img_path)
-    
-    # 确保数据是3D数组 (H, W, Bands)
-    if data.ndim == 2:
-        data = data[:, :, np.newaxis]
-    elif data.ndim == 3 and data.shape[0] < data.shape[2]:
-        print(f"检测到数据格式为 (Bands, H, W)，正在转换...")
-        data = np.transpose(data, (1, 2, 0))
-    
-    # 检查波段有效性
-    max_band = data.shape[2]
-    valid_bands = [b for b in bands if 1 <= b <= max_band]
-    if len(valid_bands) < 3:
-        print(f"波段 {bands} 超出范围 [1, {max_band}]")
-        valid_bands = list(range(1, min(4, max_band+1)))
-        print(f"使用波段: {valid_bands}")
-    
-    print(f"数据形状: {data.shape}")
-    print(f"显示波段: {valid_bands}")
-    
-    # 设置OpenGL和白色背景（必须在view_cube之前设置）
+    from spectral import settings, view_cube
+
     settings.WX_GL_DEPTH_SIZE = 16
-    
-    # 创建应用并显示
     app = wx.App()
-    view_cube(data, bands=valid_bands, background=(1, 1, 1))  # 直接在view_cube中设置背景色
+    data = load_cube(img_path)[::downsample, ::downsample, :]
+    view_cube(data, bands=DEFAULT_RGB_BANDS if bands is None else bands, background=(1, 1, 1))
     app.MainLoop()
 
-if __name__ == '__main__':
-   root_dir = None
-   data_name = os.listdir(root_dir)[0]
-   data_path = os.path.join(root_dir, data_name)
-   save_path = os.path.join(root_dir, data_name.replace('.mat', '_cube.png').replace('.tif', '_cube.png'))
-#    auto_cube_screenshot(data_path, save_path=save_path, delay=5000)
 
-   view_cube_only(data_path)
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input", type=Path, help="高光谱 MAT 或 TIFF 文件")
+    parser.add_argument("-o", "--output", type=Path, help="输出路径（默认 <输入名>_cube.png）")
+    parser.add_argument("--bands", nargs=3, type=int, default=DEFAULT_RGB_BANDS,
+                        metavar=("R", "G", "B"), help="从 1 开始的波段编号（默认 29 19 9）")
+    parser.add_argument("--layout", choices=("auto", "hwc", "chw"), default="auto")
+    parser.add_argument("--mat-key", default="cube", help="MAT 文件的变量名")
+    parser.add_argument("--dpi", type=int, default=240)
+    args = parser.parse_args()
+
+    data = load_cube(args.input, mat_key=args.mat_key, layout=args.layout)
+    output = args.output or args.input.with_name(f"{args.input.stem}_cube.png")
+    print(render_cube(data, output, bands=args.bands, dpi=args.dpi))
+
+
+if __name__ == "__main__":
+    main()
