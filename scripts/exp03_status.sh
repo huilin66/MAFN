@@ -7,7 +7,7 @@ set -euo pipefail
 #   bash scripts/exp03_status.sh --watch 30 # redraw every 30s (like watch -n 30)
 #   bash scripts/exp03_status.sh --watch 1  # every 1s (heavier IO), Ctrl-C to stop
 #
-# For each of the 3 seed-groups it figures out which of the 7 models is
+# For each of the 2 seed-groups it figures out which of the 6 models is
 # currently training (the model whose log was most recently written), shows
 # that model's iter/total, loss, per-iter time and ETA, then lists the models
 # already finished with their best validation mIoU. A GPU line is included so
@@ -18,7 +18,7 @@ cd "${repo_root}"
 
 SEEDS=(1919811 1919812)
 MODELS=(cxup_1b_BW cxup_2b_BW cxup_3b_BW cxup_4b_BW \
-        cxup_4b_BW_PMRG cxup_4b_BW_loss cxup_4b_BW_PMRG_v2_lossV2)
+        cxup_4b_BW_PMRG cxup_4b_BW_MAFN)
 LOG_PREFIX="log/exp03"
 CMD_LINE="PaddleCD/train.py"
 

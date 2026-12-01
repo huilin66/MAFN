@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# EXP-03 one-click launcher: starts the 3 seed-parallel groups in the
+# EXP-03 one-click launcher: starts the 2 seed-parallel groups in the
 # background (via nohup) and returns immediately, so a single terminal is
 # enough. Monitor progress from any terminal with exp03_status.sh.
 #
-# Each group is ONE exp03_repeatability.sh process running its seed's 7-model
-# block (cxup_1b..4b and the 4b variants). The 3 groups train concurrently on
+# Each group is ONE exp03_repeatability.sh process running its seed's 6-model
+# block (cxup_1b..4b and the 4b variants). The 2 groups train concurrently on
 # the same GPU (~9GB/model, 80GB total). Group stdout is captured under
-# log/exp03_parallel/group{0,1,2}.log; the group PIDs are written to
+# log/exp03_parallel/group{0,1}.log; the group PIDs are written to
 # .exp03_pids so exp03_status.sh can show which are still alive.
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "${script_dir}/.." && pwd)"

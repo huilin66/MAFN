@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Run the smoke variant of every currently implemented experiment.  Training
+# Run the smoke variant of every currently implemented core experiment. Training
 # scripts change only the total iteration override to 100; all model/data/
 # optimizer/loss/batch settings remain inherited from their normal configs.
 # EXP-04 is inference-only, so its --smoke flag uses a separate artifact
@@ -43,9 +43,6 @@ if command -v nvidia-smi >/dev/null 2>&1; then
 else
   echo "[SMOKE] nvidia-smi is unavailable; training will still run without GPU memory logging."
 fi
-
-echo "[SMOKE] EXP-01"
-bash scripts/exp01_city_all_models.sh --smoke
 
 echo "[SMOKE] EXP-02"
 bash scripts/exp02_capacity_control.sh --smoke

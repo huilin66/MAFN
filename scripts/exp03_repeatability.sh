@@ -43,23 +43,22 @@ exp03_seeds=(1919811 1919812)
 exp03_models=(
   cxup_4b_BW
   cxup_4b_BW_PMRG
-  cxup_4b_BW_loss
-  cxup_4b_BW_PMRG_v2_lossV2
+  cxup_4b_BW_MAFN
   cxup_1b_BW
   cxup_2b_BW
   cxup_3b_BW
 )
 
-# Parallel-group mode: --group {0|1} selects ONE seed's 7-model block so 2
+# Parallel-group mode: --group {0|1} selects ONE seed's 6-model block so 2
 # terminals (one per group) can train concurrently. Without it, all runs execute
-# sequentially (the default, single-threaded: 2 seeds x 7 models = 14 runs).
+# sequentially (the default, single-threaded: 2 seeds x 6 models = 12 runs).
 if [[ -n "$EXPO3_GROUP" ]]; then
   case "$EXPO3_GROUP" in
     0|1) ;;
     *) echo "Usage: --group must be 0 or 1" >&2; exit 2 ;;
   esac
   exp03_seeds=("${exp03_seeds[$EXPO3_GROUP]}")
-  echo "[EXP-03] parallel group ${EXPO3_GROUP}: seed=${exp03_seeds[0]}, 7 models"
+  echo "[EXP-03] parallel group ${EXPO3_GROUP}: seed=${exp03_seeds[0]}, 6 models"
 fi
 
 for seed in "${exp03_seeds[@]}"; do
