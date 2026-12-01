@@ -57,6 +57,15 @@ val_dataset:
 
 The `.env` file is ignored by git so private dataset paths are not published.
 
+## Supplementary Datasets
+
+Configuration files for the supplementary benchmarks are included:
+
+- MDAS: `PaddleCD/c2seg_config/MDAS.yml`, with model-specific files such as
+  `MAFN_MDAS.yml`, `segformer_MDAS.yml`, and `upernet_MDAS.yml`.
+- WHU-H2SR-MT: `PaddleCD/c2seg_config/H2SR.yml`, with model-specific files such
+  as `MAFN_H2SR.yml`, `segformer_H2SR.yml`, and `upernet_H2SR.yml`.
+
 ## Training
 
 Run training from the repository root:
