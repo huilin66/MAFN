@@ -57,6 +57,43 @@ val_dataset:
 
 The `.env` file is ignored by git so private dataset paths are not published.
 
+## Geographic-Leakage Experiment (City-Level Split)
+
+The default random patch split can place patches from the same full scene in
+both train and validation. To evaluate geographic generalization, build a
+city-disjoint split:
+
+```bash
+python tools/build_city_split_dataset.py --split train_B_val_W
+```
+
+`train_B_val_W` trains on the Beijing full scene and validates on Wuhan;
+`--split train_W_val_B` reverses the direction. The generated data uses the
+same `msisar/hsi/lbl` layout and `train.txt`/`val.txt` files as the standard
+BW configuration. Set the generated split root in `.env`:
+
+```text
+C2SEG_CITY_ROOT=/path/to/city_split
+C2SEG_BW_CITY_ROOT=/path/to/city_split/C2SEG_TRAIN_B_VAL_W
+C2SEG_BW_CITY_WB_ROOT=/path/to/city_split/C2SEG_TRAIN_W_VAL_B
+```
+
+Then run the forward or reverse city experiment:
+
+```bash
+bash scripts/exp01_city_all_models.sh
+bash scripts/exp10_city_all_models.sh
+```
+
+For a single MAFN run on the forward split:
+
+```bash
+python PaddleCD/train.py \
+  --config PaddleCD/c2seg_config/cxup_4b_BW_MAFN_city.yml \
+  --save_dir output/cxup_4b_BW_MAFN_city_train_B_val_W \
+  --do_eval
+```
+
 ## Supplementary Datasets
 
 Configuration files for the supplementary benchmarks are included:

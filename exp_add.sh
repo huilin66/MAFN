@@ -23,6 +23,7 @@ if $resume_mode; then
   resume_flag=(--resume)
 fi
 
+bash scripts/exp01_city_all_models.sh "${resume_flag[@]}"
 bash scripts/exp02_capacity_control.sh "${resume_flag[@]}"
 bash scripts/exp03_repeatability.sh "${resume_flag[@]}"
 bash scripts/exp04_pmrg_evidence.sh "${resume_flag[@]}"
