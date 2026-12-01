@@ -38,9 +38,9 @@ DEFAULT_MODEL_COLUMNS = [
     ("DeepLabV3+", "deeplabv3p_BW"),
     ("OCRNet", "ocrnet_BW"),
     ("SegFormer", "segformer_BW"),
-    ("HighDAN", "highdan_BW"),
     ("UPerNet", "cxup_1b_BW"),
     ("CMX", "cmx_4b_BW"),
+    ("HighDAN", "highdan_BW"),
     ("MAFN", "cxup_4b_BW_PMRG_v2_lossV2"),
 ]
 

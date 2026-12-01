@@ -36,9 +36,9 @@ DEFAULT_COLUMNS = [
     ("DeepLabV3+", "pred_color/deeplabv3p_BW.png", "mask"),
     ("OCRNet", "pred_color/ocrnet_BW.png", "mask"),
     ("SegFormer", "pred_color/segformer_BW.png", "mask"),
-    ("HighDAN", "pred_color/highdan_BW.png", "mask"),
     ("UPerNet", "pred_color/cxup_1b_BW.png", "mask"),
     ("CMX", "pred_color/cmx_4b_BW.png", "mask"),
+    ("HighDAN", "pred_color/highdan_BW.png", "mask"),
     ("MAFN", "pred_color/cxup_4b_BW_PMRG_v2_lossV2.png", "mask"),
 ]
 
