@@ -50,20 +50,30 @@ def perturb_4b_streams(streams, perturbation=None, noise=None):
         streams[index] = paddle.zeros_like(streams[index])
         return streams
 
-    if normalized == 'noisy_hsi':
+    noisy_names = {
+        'noisy_nirgb': 0,
+        'noisy_rgb': 1,
+        'noisy_sar': 2,
+        'noisy_hsi': 3,
+    }
+    if normalized in noisy_names:
         if noise is None:
-            raise ValueError('noisy_hsi requires a normalized-space noise tensor')
-        if tuple(noise.shape) != tuple(streams[3].shape):
             raise ValueError(
-                'Noise shape {} does not match HSI shape {}'.format(
-                    tuple(noise.shape), tuple(streams[3].shape)))
-        streams[3] = streams[3] + noise
+                '{} requires a normalized-space noise tensor'.format(normalized))
+        index = noisy_names[normalized]
+        if tuple(noise.shape) != tuple(streams[index].shape):
+            raise ValueError(
+                'Noise shape {} does not match {} stream shape {}'.format(
+                    tuple(noise.shape),
+                    FOUR_B_STREAM_NAMES[index],
+                    tuple(streams[index].shape)))
+        streams[index] = streams[index] + noise
         return streams
 
     raise ValueError(
         'Unknown 4B perturbation {!r}; expected clean, missing_rgb, '
-        'missing_nirgb, missing_sar, missing_hsi, or noisy_hsi'.format(
-            perturbation))
+        'missing_nirgb, missing_sar, missing_hsi, noisy_rgb, noisy_nirgb, '
+        'noisy_sar, or noisy_hsi'.format(perturbation))
 
 
 def prepare_4b_streams(t1, t2, perturbation=None, noise=None):

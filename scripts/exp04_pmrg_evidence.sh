@@ -31,6 +31,6 @@ python tools/eval_exp04_pmrg_evidence.py \
   --baseline-checkpoint "output/cxup_4b_BW/best_model/model.pdparams" \
   --pmrg-checkpoint "output/cxup_4b_BW_PMRG_v2/best_model/model.pdparams" \
   --seed 1919810 \
-  --conditions clean missing_rgb missing_nirgb missing_sar missing_hsi noisy_hsi \
+  --conditions clean missing_rgb missing_nirgb missing_sar missing_hsi noisy_rgb noisy_nirgb noisy_sar noisy_hsi \
   --output-dir "${exp04_output_dir}" \
   --sample-indices 0 1 2

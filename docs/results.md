@@ -268,12 +268,16 @@ its additional ML component would confound attribution of the gate behavior to
 PMRG. Missing-stream perturbations are applied after `Normalize2` and after
 the four-stream split; zero denotes the corresponding normalized training
 mean. RGB and NIRGB are therefore treated as branch-level view missing
-conditions. For noisy HSI, Gaussian noise with `sigma=1.0` is added after
+conditions. For noisy streams, Gaussian noise with `sigma=1.0` is added after
 normalization. Values below are mean +/- sample standard deviation over the
 three seeds.
 
 Raw outputs are stored in `ana/exp04_repeat/seed1919810/`,
 `ana/exp04_repeat/seed1919811/`, and `ana/exp04_repeat/seed1919812/`.
+The Noisy-RGB, Noisy-NIRGB, and Noisy-SAR rows use the corresponding
+seed-specific baseline checkpoints and are stored in
+`ana/exp04_noisy_extra/seed1919810/`, `ana/exp04_noisy_extra/seed1919811/`,
+and `ana/exp04_noisy_extra/seed1919812/`.
 
 ### 6.1 Condition-wise validation results
 
@@ -284,6 +288,9 @@ Raw outputs are stored in `ana/exp04_repeat/seed1919810/`,
 | 4B baseline | Missing-NIRGB | 0.617289 +/- 0.053302 | 0.752432 +/- 0.040168 | 0.851123 +/- 0.013910 | 0.794771 +/- 0.019308 |
 | 4B baseline | Missing-SAR | 0.767399 +/- 0.018661 | 0.861825 +/- 0.015991 | 0.928077 +/- 0.003972 | 0.902833 +/- 0.005440 |
 | 4B baseline | Missing-HSI | 0.806561 +/- 0.015726 | 0.889996 +/- 0.010423 | 0.941158 +/- 0.003835 | 0.920534 +/- 0.005227 |
+| 4B baseline | Noisy-RGB | 0.585058 +/- 0.030161 | 0.726383 +/- 0.025602 | 0.842755 +/- 0.005335 | 0.782981 +/- 0.007085 |
+| 4B baseline | Noisy-NIRGB | 0.636674 +/- 0.017955 | 0.771109 +/- 0.012250 | 0.854356 +/- 0.010515 | 0.802124 +/- 0.013992 |
+| 4B baseline | Noisy-SAR | 0.788057 +/- 0.009415 | 0.878388 +/- 0.006697 | 0.932172 +/- 0.002103 | 0.908412 +/- 0.002885 |
 | 4B baseline | Noisy-HSI | 0.853946 +/- 0.002658 | 0.919868 +/- 0.001534 | 0.955129 +/- 0.001168 | 0.939536 +/- 0.001584 |
 | 4B + PMRG | Clean | 0.866629 +/- 0.000710 | 0.927371 +/- 0.000441 | 0.960056 +/- 0.000327 | 0.946215 +/- 0.000442 |
 | 4B + PMRG | Missing-RGB | 0.602451 +/- 0.031931 | 0.739474 +/- 0.027187 | 0.843882 +/- 0.015097 | 0.782734 +/- 0.024116 |

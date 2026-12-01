@@ -9,10 +9,11 @@ The default pair is the repository's existing one-seed pair::
     output/cxup_4b_BW_PMRG/best_model/model.pdparams
 
 For each model it evaluates clean input, four branch-level missing conditions,
-and fixed normalized-space HSI noise.  The PMRG model additionally exports
-three-scale gate maps, global/class gate statistics, and selected sample
-figures.  The evaluator intentionally treats gate values as feature
-modulation weights, not calibrated reliability probabilities.
+and fixed normalized-space Gaussian noise on the RGB, NIRGB, SAR, and HSI
+streams.  The PMRG model additionally exports three-scale gate maps,
+global/class gate statistics, and selected sample figures.  The evaluator
+intentionally treats gate values as feature modulation weights, not calibrated
+reliability probabilities.
 """
 
 from __future__ import annotations
@@ -46,6 +47,9 @@ CONDITIONS = (
     "missing_nirgb",
     "missing_sar",
     "missing_hsi",
+    "noisy_rgb",
+    "noisy_nirgb",
+    "noisy_sar",
     "noisy_hsi",
 )
 CONDITION_LABELS = {
@@ -54,8 +58,12 @@ CONDITION_LABELS = {
     "missing_nirgb": "Missing-NIRGB (branch-level view missing)",
     "missing_sar": "Missing-SAR",
     "missing_hsi": "Missing-HSI",
+    "noisy_rgb": "Noisy-RGB (branch-level view noisy)",
+    "noisy_nirgb": "Noisy-NIRGB (branch-level view noisy)",
+    "noisy_sar": "Noisy-SAR",
     "noisy_hsi": "Noisy-HSI",
 }
+NOISY_CONDITIONS = ("noisy_rgb", "noisy_nirgb", "noisy_sar", "noisy_hsi")
 STAGE_LABELS = ("1/4", "1/8", "1/16")
 STREAM_NAMES = ("NIRGB", "RGB", "SAR", "HSI")
 
@@ -297,10 +305,22 @@ def parse_args() -> argparse.Namespace:
         help="Conditions to evaluate",
     )
     parser.add_argument(
+        "--models",
+        nargs="+",
+        choices=("baseline", "pmrg"),
+        default=["baseline", "pmrg"],
+        help="Model(s) to evaluate; use 'baseline' for MASA-only runs",
+    )
+    parser.add_argument(
+        "--allow-missing-clean",
+        action="store_true",
+        help="Allow evaluating only perturbation conditions; delta columns stay empty.",
+    )
+    parser.add_argument(
         "--sigma",
         type=float,
         default=1.0,
-        help="Normalized-space standard deviation for noisy_hsi",
+        help="Normalized-space standard deviation for noisy stream conditions",
     )
     parser.add_argument(
         "--noise-seed",
@@ -319,6 +339,12 @@ def parse_args() -> argparse.Namespace:
         "--skip-visuals",
         action="store_true",
         help="Collect gate statistics but skip PNG/NPZ visual artifacts",
+    )
+    parser.add_argument(
+        "--max-samples",
+        type=int,
+        default=None,
+        help="Limit evaluation to the first N validation samples (smoke tests).",
     )
     return parser.parse_args()
 
@@ -382,11 +408,20 @@ def make_loader(dataset, batch_size: int, num_workers: int):
 def make_noise(
     shape: Sequence[int], noise_seed: int, sample_offset: int, sigma: float
 ) -> paddle.Tensor:
-    # The seed depends only on the validation sample offset.  Consequently the
-    # same per-sample tensor is used for the baseline/PMRG pair and every run
-    # that points to an equivalent checkpoint pair.
-    rng = np.random.default_rng(int(noise_seed) + int(sample_offset))
-    noise = rng.normal(0.0, sigma, size=tuple(shape)).astype("float32")
+    # The seed depends only on the global validation sample index.  The same
+    # per-sample tensor is therefore used for the baseline/PMRG pair, across
+    # seeds that use an equivalent checkpoint pair, and for any batch size.
+    shape = tuple(int(value) for value in shape)
+    batch_size = shape[0]
+    per_sample_shape = shape[1:]
+    noise = np.empty(shape, dtype="float32")
+    for local_index in range(batch_size):
+        rng = np.random.default_rng(
+            int(noise_seed) + int(sample_offset) + local_index
+        )
+        noise[local_index] = rng.normal(
+            0.0, sigma, size=per_sample_shape
+        ).astype("float32")
     return paddle.to_tensor(noise)
 
 
@@ -547,9 +582,24 @@ def evaluate_model(
                 im1, im2, label = batch
                 current_batch = int(im1.shape[0])
                 noise = None
-                if condition == "noisy_hsi":
+                if condition in NOISY_CONDITIONS:
+                    if condition == "noisy_hsi":
+                        noise_shape = tuple(im2.shape)
+                    elif condition in ("noisy_rgb", "noisy_nirgb"):
+                        noise_shape = (
+                            current_batch, 3, int(im1.shape[2]), int(im1.shape[3])
+                        )
+                    elif condition == "noisy_sar":
+                        noise_shape = (
+                            current_batch,
+                            int(im1.shape[1]) - 4,
+                            int(im1.shape[2]),
+                            int(im1.shape[3]),
+                        )
+                    else:
+                        raise ValueError("Unhandled noisy condition: {}".format(condition))
                     noise = make_noise(
-                        im2.shape, noise_seed, sample_offset, sigma
+                        noise_shape, noise_seed, sample_offset, sigma
                     )
                 if condition == "clean":
                     output = model(im1, im2)
@@ -716,9 +766,9 @@ def main(args: argparse.Namespace) -> None:
         "pmrg": absolute_path(args.pmrg_checkpoint),
     }
     conditions = list(args.conditions)
-    if "clean" not in conditions:
+    if "clean" not in conditions and not args.allow_missing_clean:
         raise ValueError("EXP-04 requires clean as the delta reference condition")
-    if "noisy_hsi" in conditions and args.sigma < 0:
+    if any(condition in NOISY_CONDITIONS for condition in conditions) and args.sigma < 0:
         raise ValueError("sigma must be non-negative")
 
     device = select_device(args.device)
@@ -738,9 +788,9 @@ def main(args: argparse.Namespace) -> None:
         "conditions": conditions,
         "condition_labels": CONDITION_LABELS,
         "noise": {
-            "condition": "noisy_hsi",
+            "conditions": list(NOISY_CONDITIONS),
             "space": "after Normalize2",
-            "stream": "HSI",
+            "streams": ["RGB", "NIRGB", "SAR", "HSI"],
             "sigma": args.sigma,
             "seed": args.noise_seed,
             "same_per_sample_realization_across_models": True,
@@ -758,12 +808,13 @@ def main(args: argparse.Namespace) -> None:
             "interpretation": "feature modulation weight, not calibrated reliability probability",
         },
         "visual_sample_indices": [int(index) for index in args.sample_indices],
+        "max_samples": args.max_samples,
         "models": {
             name: {
                 "config": str(config_paths[name]),
                 "checkpoint": str(checkpoint_paths[name]),
             }
-            for name in ("baseline", "pmrg")
+            for name in args.models
         },
     }
     with (output_dir / "manifest.json").open("w", encoding="utf-8") as handle:
@@ -774,11 +825,13 @@ def main(args: argparse.Namespace) -> None:
     all_gate_rows: List[dict] = []
     gate_delta_rows: List[dict] = []
 
-    for model_name in ("baseline", "pmrg"):
+    for model_name in args.models:
         capture_gates = model_name == "pmrg"
         cfg, val_dataset, model = build_model(
             config_paths[model_name], checkpoint_paths[model_name], capture_gates
         )
+        if args.max_samples is not None:
+            val_dataset.file_list = val_dataset.file_list[: int(args.max_samples)]
         results, gate_results = evaluate_model(
             model_name=model_name,
             seed=args.seed,

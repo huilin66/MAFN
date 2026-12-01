@@ -88,6 +88,16 @@ def parse_args():
         help="Minimum pixels in a region to create one prototype. Default: 20",
     )
     parser.add_argument(
+        "--feature_resize",
+        type=int,
+        default=None,
+        help=(
+            "Optional square size for bilinear resizing of feature maps before "
+            "prototype extraction. Use this to put models with different decoder "
+            "strides on a common spatial grid."
+        ),
+    )
+    parser.add_argument(
         "--max_images",
         type=int,
         default=None,
@@ -388,6 +398,16 @@ def extract_model_prototypes(spec, args):
                 if hook.feature is None:
                     raise RuntimeError("Feature hook did not capture an activation.")
                 feature = hook.feature.numpy().squeeze(0).astype("float32")
+                if args.feature_resize is not None:
+                    target = int(args.feature_resize)
+                    feature = np.stack([
+                        cv2.resize(
+                            channel,
+                            (target, target),
+                            interpolation=cv2.INTER_LINEAR,
+                        )
+                        for channel in feature
+                    ], axis=0).astype("float32")
                 feature_hw = feature.shape[-2:]
                 gt_feature_mask = resize_mask(label_np, feature_hw)
                 pred_feature_mask = resize_mask(pred_np, feature_hw)
