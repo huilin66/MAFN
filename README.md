@@ -66,6 +66,9 @@ Configuration files for the supplementary benchmarks are included:
 - WHU-H2SR-MT: `PaddleCD/c2seg_config/H2SR.yml`, with model-specific files such
   as `MAFN_H2SR.yml`, `segformer_H2SR.yml`, and `upernet_H2SR.yml`.
 
+Use `bash exp_mdas.sh` or `bash exp_h2sr.sh` to launch the corresponding
+experiments; add `--dry-run` to inspect all commands without starting training.
+
 ## Training
 
 Run training from the repository root:
