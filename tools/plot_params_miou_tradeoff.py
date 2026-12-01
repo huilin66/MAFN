@@ -8,11 +8,13 @@ The two newly completed capacity runs use the best-validation checkpoints:
 from __future__ import annotations
 
 import argparse
+import math
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.ticker import FormatStrFormatter
+from matplotlib.transforms import Bbox
 
 
 BASELINES = [
@@ -56,8 +58,57 @@ BACKBONE_MARKERS = {
 }
 
 
-def add_label(ax, x, y, label, offset, color="#263238", weight="normal"):
-    ax.annotate(
+LABEL_CANDIDATES = (
+    (3, 3),
+    (3, -6),
+    (-3, 3),
+    (-3, -6),
+    (8, 0),
+    (-8, 0),
+    (6, 7),
+    (-6, 7),
+    (6, -10),
+    (-6, -10),
+    (12, 3),
+    (-12, 3),
+    (12, -10),
+    (-12, -10),
+)
+
+
+def _overlap_area(first: Bbox, second: Bbox) -> float:
+    left = max(first.x0, second.x0)
+    bottom = max(first.y0, second.y0)
+    right = min(first.x1, second.x1)
+    top = min(first.y1, second.y1)
+    return max(0.0, right - left) * max(0.0, top - bottom)
+
+
+def _expand_bbox(box: Bbox, padding: float) -> Bbox:
+    return Bbox.from_extents(
+        box.x0 - padding,
+        box.y0 - padding,
+        box.x1 + padding,
+        box.y1 + padding,
+    )
+
+
+def _point_bbox(ax, fig, x: float, y: float, marker_size: float) -> Bbox:
+    x_display, y_display = ax.transData.transform((x, y))
+    # ``scatter(s=...)`` uses points squared. Add a small safety margin so a
+    # label does not visually sit on top of its marker.
+    radius = max(5.0, math.sqrt(marker_size) * fig.dpi / 144.0 + 1.0)
+    return Bbox.from_extents(
+        x_display - radius,
+        y_display - radius,
+        x_display + radius,
+        y_display + radius,
+    )
+
+
+def _make_annotation(ax, request, offset):
+    label, x, y, color, weight = request
+    return ax.annotate(
         label,
         xy=(x, y),
         xytext=offset,
@@ -68,7 +119,82 @@ def add_label(ax, x, y, label, offset, color="#263238", weight="normal"):
         ha="left" if offset[0] >= 0 else "right",
         va="bottom" if offset[1] >= 0 else "top",
         annotation_clip=True,
+        zorder=8,
     )
+
+
+def place_auto_labels(ax, fig, requests, point_obstacles, legends):
+    """Place labels using display-space collision checks.
+
+    Matplotlib's annotation offsets are measured in points while the x-axis is
+    logarithmic, so fixed data-coordinate offsets are especially fragile here.
+    Each label is tried at several directions and the candidate with the least
+    overlap against markers, legends, and already placed labels is retained.
+    """
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    axes_box = ax.get_window_extent(renderer)
+    obstacles = [
+        _point_bbox(ax, fig, x, y, marker_size)
+        for x, y, marker_size in point_obstacles
+    ]
+    obstacles.extend(
+        _expand_bbox(legend.get_window_extent(renderer), 3.0)
+        for legend in legends
+    )
+
+    centers = [
+        ax.transData.transform((request[1], request[2]))
+        for request in requests
+    ]
+
+    # Place the most crowded points first, giving them first choice of the
+    # available directions. This makes the result stable without a dependency
+    # on adjustText or another external layout package.
+    order = sorted(
+        range(len(requests)),
+        key=lambda index: min(
+            (
+                math.hypot(
+                    centers[index][0] - centers[other][0],
+                    centers[index][1] - centers[other][1],
+                )
+                for other in range(len(requests))
+                if other != index
+            ),
+            default=float("inf"),
+        ),
+    )
+
+    for index in order:
+        request = requests[index]
+        best = None
+        for offset in LABEL_CANDIDATES:
+            candidate = _make_annotation(ax, request, offset)
+            fig.canvas.draw()
+            candidate_box = _expand_bbox(
+                candidate.get_window_extent(renderer), 1.5
+            )
+            overlap = sum(
+                _overlap_area(candidate_box, obstacle)
+                for obstacle in obstacles
+            )
+            outside = (
+                max(0.0, axes_box.x0 - candidate_box.x0)
+                + max(0.0, candidate_box.x1 - axes_box.x1)
+                + max(0.0, axes_box.y0 - candidate_box.y0)
+                + max(0.0, candidate_box.y1 - axes_box.y1)
+            )
+            distance = math.hypot(offset[0], offset[1])
+            score = outside * 100000.0 + overlap * 1000.0 + distance
+            candidate.remove()
+            if best is None or score < best[0]:
+                best = (score, offset, candidate_box)
+
+        _, offset, candidate_box = best
+        placed = _make_annotation(ax, request, offset)
+        obstacles.append(candidate_box)
+        fig.canvas.draw()
 
 
 def plot(output_dir: Path) -> tuple[Path, Path]:
@@ -106,19 +232,6 @@ def plot(output_dir: Path) -> tuple[Path, Path]:
             zorder=4,
         )
 
-    baseline_offsets = {
-        "UNet": (5, -12),
-        "OCRNet": (5, 5),
-        "HighDAN": (5, -12),
-        "DeepLabV3+": (5, 5),
-        "SegFormer": (5, -12),
-        "UPerNet": (-7, -15),
-        "CMX": (-4, 6),
-    }
-    for name, params, miou in BASELINES:
-        label = "UPerNet / 1B-T" if name == "UPerNet" else name
-        add_label(ax, params, miou, label, baseline_offsets[name], color="#4B5563")
-
     # MAFN branch-count curves and capacity points.
     for branch in sorted(BRANCH_COLORS):
         points = [item for item in MAFN if item[1] == branch]
@@ -143,22 +256,6 @@ def plot(output_dir: Path) -> tuple[Path, Path]:
                 zorder=5,
             )
 
-    mafn_offsets = {
-        "1B-S": (5, 5),
-        "1B-B": (5, 5),
-        "1B-L": (-26, -14),
-        "2B-T": (5, -14),
-        "2B-S": (5, 5),
-        "2B-B": (-25, -14),
-        "3B-T": (5, -14),
-        "3B-S": (8, -15),
-        "4B-T": (-25, -14),
-    }
-    for short, _, _, params, miou in MAFN:
-        if short == "1B-T":
-            continue
-        add_label(ax, params, miou, short, mafn_offsets[short], color="#263238")
-
     # The complete model is separated from the branch-count control series.
     ax.scatter(
         FULL_MAFN[1],
@@ -170,16 +267,6 @@ def plot(output_dir: Path) -> tuple[Path, Path]:
         linewidths=1.0,
         zorder=7,
     )
-    add_label(
-        ax,
-        FULL_MAFN[1],
-        FULL_MAFN[2],
-        FULL_MAFN[0],
-        (6, 7),
-        color="#D62728",
-        weight="bold",
-    )
-
     branch_handles = [
         Line2D(
             [0],
@@ -232,7 +319,7 @@ def plot(output_dir: Path) -> tuple[Path, Path]:
             ),
         ]
     )
-    ax.legend(
+    legend_markers = ax.legend(
         handles=marker_handles,
         title="Marker / reference",
         loc="upper left",
@@ -245,6 +332,40 @@ def plot(output_dir: Path) -> tuple[Path, Path]:
     )
 
     fig.tight_layout(pad=0.8)
+
+    label_requests = [
+        (
+            "UPerNet / 1B-T" if name == "UPerNet" else name,
+            params,
+            miou,
+            "#4B5563",
+            "normal",
+        )
+        for name, params, miou in BASELINES
+    ]
+    label_requests.extend(
+        (short, params, miou, "#263238", "normal")
+        for short, _, _, params, miou in MAFN
+        if short != "1B-T"
+    )
+    label_requests.append(
+        (FULL_MAFN[0], FULL_MAFN[1], FULL_MAFN[2], "#D62728", "bold")
+    )
+    point_obstacles = [
+        (params, miou, 54) for _, params, miou in BASELINES
+    ]
+    point_obstacles.extend(
+        (params, miou, 62) for _, _, _, params, miou in MAFN
+    )
+    point_obstacles.append((FULL_MAFN[1], FULL_MAFN[2], 175))
+    place_auto_labels(
+        ax,
+        fig,
+        label_requests,
+        point_obstacles,
+        [legend_branches, legend_markers],
+    )
+
     pdf_path = output_dir / "params_miou_tradeoff.pdf"
     png_path = output_dir / "params_miou_tradeoff.png"
     fig.savefig(pdf_path, bbox_inches="tight", facecolor="white")

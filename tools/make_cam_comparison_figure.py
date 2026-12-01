@@ -275,7 +275,11 @@ def parse_class_spec(text: str) -> list[tuple[int, str]]:
         match = re.match(r"^\s*(\d+)\s*(?:[/：:,]\s*)?(.*)$", part)
         if not match:
             raise ValueError("Could not parse class spec '{}'.".format(part))
-        specs.append((int(match.group(1)), match.group(2).strip()))
+        # Selection files often use underscores because the same names are
+        # also used in CAM filenames. Convert them for the human-readable row
+        # label so Pillow can wrap the category name instead of clipping it.
+        class_name = re.sub(r"_+", " ", match.group(2).strip())
+        specs.append((int(match.group(1)), class_name))
     return specs
 
 
