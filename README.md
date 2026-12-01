@@ -1,12 +1,15 @@
 # MAFN
 
-This repository provides the PaddlePaddle/PaddleSeg implementation for MAFN work:
+This repository provides the PaddlePaddle/PaddleSeg implementation of the
+Modality-Aware Fusion Network (MAFN). The public configuration names use
+`MAFN` for the complete model and `MSCM` for the fusion-module configuration;
+the internal model registry names are kept unchanged for compatibility.
 
 ## Repository Layout
 
 ```text
 PaddleCD/                 PaddleSeg-based training, validation, prediction code
-PaddleCD/c2seg_config/    Experiment configs for MAFN, and baselines
+PaddleCD/c2seg_config/    Experiment configs for MAFN, MSCM, and baselines
 tools/                    Analysis, visualization, split, and post-processing scripts
 pic/                      Repository-level architecture image
 docs/                     Reproducibility notes
@@ -19,7 +22,7 @@ Clone the repository and install the Python dependencies:
 
 ```bash
 git clone https://github.com/huilin66/MAFN.git
-cd MRSFN
+cd MAFN
 pip install -r PaddleCD/requirements.txt
 ```
 
@@ -54,15 +57,14 @@ val_dataset:
 
 The `.env` file is ignored by git so private dataset paths are not published.
 
-
 ## Training
 
 Run training from the repository root:
 
 ```bash
 python PaddleCD/train.py \
-  --config PaddleCD/c2seg_config/cxup_4b_BW_PMRG_v2_lossV2.yml \
-  --save_dir output/cxup_4b_BW_PMRG_v2_lossV2 \
+  --config PaddleCD/c2seg_config/cxup_4b_BW_MAFN.yml \
+  --save_dir output/cxup_4b_BW_MAFN \
   --do_eval
 ```
 
@@ -74,8 +76,8 @@ Run validation with a trained checkpoint:
 
 ```bash
 python PaddleCD/val.py \
-  --config PaddleCD/c2seg_config/cxup_4b_BW_PMRG_v2_lossV2.yml \
-  --model_path output/cxup_4b_BW_PMRG_v2_lossV2/best_model/model.pdparams \
+  --config PaddleCD/c2seg_config/cxup_4b_BW_MAFN.yml \
+  --model_path output/cxup_4b_BW_MAFN/best_model/model.pdparams \
   --batch_size 1
 ```
 
