@@ -100,15 +100,55 @@ def plot(output_dir: Path) -> tuple[Path, Path]:
             va="bottom",
         )
     ax.annotate(
-        "MAFN",
+        "MAFN ({:.4f})".format(FULL_MAFN[2]),
         xy=(FULL_MAFN[1], FULL_MAFN[2]),
-        xytext=(-6, 7),
+        xytext=(-16, 11),
         textcoords="offset points",
-        fontsize=6.4,
+        fontsize=6.2,
         color="#B22222",
         fontweight="bold",
         ha="right",
         va="bottom",
+        arrowprops={
+            "arrowstyle": "-|>",
+            "color": "#B22222",
+            "linewidth": 0.9,
+            "shrinkA": 2,
+            "shrinkB": 4,
+        },
+        annotation_clip=False,
+    )
+
+    # Backbone marker key in the lower-right corner.  The branch curves encode
+    # the number of streams, while the marker shape encodes the ConvNeXt size.
+    backbone_handles = [
+        Line2D(
+            [0],
+            [0],
+            marker=marker,
+            color="none",
+            markerfacecolor="#9CA3AF",
+            markeredgecolor="white",
+            markersize=5.2,
+            label=backbone,
+        )
+        for backbone, marker in BACKBONE_MARKERS.items()
+    ]
+    ax.legend(
+        handles=backbone_handles,
+        title="ConvNeXt Backbone",
+        loc="lower right",
+        bbox_to_anchor=(0.995, 0.015),
+        ncol=2,
+        fontsize=5.6,
+        title_fontsize=5.8,
+        frameon=True,
+        framealpha=0.92,
+        edgecolor="#D1D5DB",
+        handletextpad=0.25,
+        columnspacing=0.65,
+        borderpad=0.3,
+        labelspacing=0.25,
     )
 
     fig.tight_layout(pad=0.25)
